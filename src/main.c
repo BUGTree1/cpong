@@ -102,7 +102,7 @@ void error_sdl(const char* msg) {
 }
 
 bool rect_line_collides(float rx, float ry, float rw, float rh, float lx, float ly, float llen) {
-    return rx <= lx && rx + rw >= lx && ry + rh >= ly && ry <= ly + llen;
+    return rx < lx && rx + rw > lx && ry + rh > ly && ry < ly + llen;
 }
 
 void draw_norm_rect(Game_State* state, SDL_Color* c, float x, float y, float w, float h) {
@@ -182,6 +182,7 @@ int main(int argc, char** argv) {
             }
             fps_avg /= FPS_AVG_COUNT;
             //printf("FPS: %f (DT: %f)\n", fps_avg, state->dt);
+            UNUSED(fps_avg);
         }else{
             fps_arr[fps_counter] = fps;
             fps_counter++;
@@ -204,29 +205,31 @@ int main(int argc, char** argv) {
             //state->ball_pos.y -= state->dt * PADDLE_SPEED; 
         }
 
-        if(
-            state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE ||
-            state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) < 0.0f
-        ) {
+        if(state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE){
             state->ball_vel.y *= -1;
+            state->ball_pos.y = 1.0f - BALL_SIZE;
+        } else if(state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) < 0.0f) {
+            state->ball_vel.y *= -1;
+            state->ball_pos.y = 0.0f;
         }else{
             state->ball_pos.y += state->ball_vel.y * BALL_SPEED * state->dt;
         }
 
-        if(
-            rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, PADDLE_PADDING + PADDLE_WIDTH, state->left_paddle_pos, PADDLE_LENGTH) || 
-            rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, 1.0f - PADDLE_PADDING - PADDLE_WIDTH, state->right_paddle_pos, PADDLE_LENGTH)
-        ) {
+        if(rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, PADDLE_PADDING + PADDLE_WIDTH, state->left_paddle_pos, PADDLE_LENGTH)) {
             state->ball_vel.x *= -1;
+            state->ball_pos.x = PADDLE_PADDING + PADDLE_WIDTH;
+        }else if(rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, 1.0f - PADDLE_PADDING - PADDLE_WIDTH, state->right_paddle_pos, PADDLE_LENGTH)){
+            state->ball_vel.x *= -1;
+            state->ball_pos.x = 1.0f - PADDLE_PADDING - PADDLE_WIDTH - BALL_SIZE;
         }else{
             if(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE) {
-                state->score_right++;
-                printf("LEFT SCORED! SCORE: %d:%d\n", state->score_left, state->score_right);
+                state->score_left++;
+                printf("LEFT SCORED! SCORE: %ld:%ld\n", state->score_left, state->score_right);
                 state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
                 state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
             }else if(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) < 0.0f) {
-                state->score_left++;
-                printf("LEFT SCORED! SCORE: %d:%d\n", state->score_left, state->score_right);
+                state->score_right++;
+                printf("RIGHT SCORED! SCORE: %ld:%ld\n", state->score_left, state->score_right);
                 state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
                 state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
             }else{
