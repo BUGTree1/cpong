@@ -98,6 +98,10 @@ void error_sdl(const char* msg) {
     exit(1);
 }
 
+bool rect_line_collides(float rx, float ry, float rw, float rh, float lx, float ly, float llen) {
+    return rx <= lx && rx + rw >= lx && ry + rh >= ly && ry <= ly + llen;
+}
+
 void draw_norm_rect(Game_State* state, SDL_Color* c, float x, float y, float w, float h) {
     state->tmp_rect.x = x * state->window_size.x;
     state->tmp_rect.y = y * state->window_size.y;
@@ -135,7 +139,8 @@ int main(int argc, char** argv) {
     SDL_Color bg_color = HEX_TO_RGB(0x151020FF); // TODO: Flicker on score
     SDL_Color fg_color = HEX_TO_RGB(0x4422CCFF); // TODO: Flicker on score
 
-    state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
+    //state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
+    state->ball_pos.x = PADDLE_PADDING - (BALL_SIZE / 4.0f);
     state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
     state->ball_vel.x = 0.8f;
     state->ball_vel.y = 1.0f;
@@ -173,33 +178,43 @@ int main(int argc, char** argv) {
                 fps_avg += fps_arr[i];
             }
             fps_avg /= FPS_AVG_COUNT;
-            printf("FPS: %f (DT: %f)\n", fps_avg, state->dt);
+            //printf("FPS: %f (DT: %f)\n", fps_avg, state->dt);
         }else{
             fps_arr[fps_counter] = fps;
             fps_counter++;
         }
 
-        if(left_paddle_down_key_state && state->left_paddle_pos + state->dt * PADDLE_SPEED < 1.0f - PADDLE_LENGTH){
+        if(left_paddle_down_key_state && state->left_paddle_pos + state->dt * PADDLE_SPEED < 1.0f - PADDLE_LENGTH) {
             state->left_paddle_pos  += state->dt * PADDLE_SPEED;
+            //state->ball_pos.x += state->dt * PADDLE_SPEED; 
         }
-        if(left_paddle_up_key_state && state->left_paddle_pos + state->dt * PADDLE_SPEED > 0.0f)    { 
+        if(left_paddle_up_key_state && state->left_paddle_pos + state->dt * PADDLE_SPEED > 0.0f) { 
             state->left_paddle_pos  -= state->dt * PADDLE_SPEED; 
+            //state->ball_pos.x -= state->dt * PADDLE_SPEED; 
         }
         if(right_paddle_down_key_state && state->right_paddle_pos + state->dt * PADDLE_SPEED < 1.0f - PADDLE_LENGTH) { 
             state->right_paddle_pos += state->dt * PADDLE_SPEED; 
+            //state->ball_pos.y += state->dt * PADDLE_SPEED; 
         }
-        if(right_paddle_up_key_state && state->right_paddle_pos + state->dt * PADDLE_SPEED > 0.0f)   { 
+        if(right_paddle_up_key_state && state->right_paddle_pos + state->dt * PADDLE_SPEED > 0.0f) { 
             state->right_paddle_pos -= state->dt * PADDLE_SPEED; 
+            //state->ball_pos.y -= state->dt * PADDLE_SPEED; 
         }
 
-        if(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE ||
-           state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) < 0.0f) {
+        if(
+            state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE ||
+            state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) < 0.0f ||
+            rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, PADDLE_PADDING + PADDLE_WIDTH, state->left_paddle_pos, PADDLE_LENGTH) || 
+            rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, 1.0f - PADDLE_PADDING - PADDLE_WIDTH, state->right_paddle_pos, PADDLE_LENGTH)
+        ) {
             state->ball_vel.x *= -1;
         }else{
             state->ball_pos.x += state->ball_vel.x * BALL_SPEED * state->dt;
         }
-        if(state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE ||
-           state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) < 0.0f) {
+        if(
+            state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE ||
+            state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) < 0.0f
+        ) {
             state->ball_vel.y *= -1;
         }else{
             state->ball_pos.y += state->ball_vel.y * BALL_SPEED * state->dt;
