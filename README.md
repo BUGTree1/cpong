@@ -5,7 +5,11 @@ Simple Pong game written in C and SDL3
 
 ## Dependencies
 
+All platforms:
 [SDL3](https://www.libsdl.org/)
+
+Windows:
+[GCC](https://winlibs.com/)
 
 ## Quick Start
 
