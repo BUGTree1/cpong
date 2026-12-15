@@ -46,6 +46,9 @@ typedef struct {
     float left_paddle_pos;
     float right_paddle_pos;
 
+    size_t score_left;
+    size_t score_right;
+
     float dt;
 
     SDL_FRect tmp_rect;
@@ -139,8 +142,8 @@ int main(int argc, char** argv) {
     SDL_Color bg_color = HEX_TO_RGB(0x151020FF); // TODO: Flicker on score
     SDL_Color fg_color = HEX_TO_RGB(0x4422CCFF); // TODO: Flicker on score
 
-    //state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
-    state->ball_pos.x = PADDLE_PADDING - (BALL_SIZE / 4.0f);
+    //state->ball_pos.x = PADDLE_PADDING - (BALL_SIZE / 4.0f);
+    state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
     state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
     state->ball_vel.x = 0.8f;
     state->ball_vel.y = 1.0f;
@@ -202,22 +205,33 @@ int main(int argc, char** argv) {
         }
 
         if(
-            state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE ||
-            state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) < 0.0f ||
-            rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, PADDLE_PADDING + PADDLE_WIDTH, state->left_paddle_pos, PADDLE_LENGTH) || 
-            rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, 1.0f - PADDLE_PADDING - PADDLE_WIDTH, state->right_paddle_pos, PADDLE_LENGTH)
-        ) {
-            state->ball_vel.x *= -1;
-        }else{
-            state->ball_pos.x += state->ball_vel.x * BALL_SPEED * state->dt;
-        }
-        if(
             state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE ||
             state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) < 0.0f
         ) {
             state->ball_vel.y *= -1;
         }else{
             state->ball_pos.y += state->ball_vel.y * BALL_SPEED * state->dt;
+        }
+
+        if(
+            rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, PADDLE_PADDING + PADDLE_WIDTH, state->left_paddle_pos, PADDLE_LENGTH) || 
+            rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, 1.0f - PADDLE_PADDING - PADDLE_WIDTH, state->right_paddle_pos, PADDLE_LENGTH)
+        ) {
+            state->ball_vel.x *= -1;
+        }else{
+            if(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE) {
+                state->score_right++;
+                printf("LEFT SCORED! SCORE: %d:%d\n", state->score_left, state->score_right);
+                state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
+                state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
+            }else if(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) < 0.0f) {
+                state->score_left++;
+                printf("LEFT SCORED! SCORE: %d:%d\n", state->score_left, state->score_right);
+                state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
+                state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
+            }else{
+                state->ball_pos.x += state->ball_vel.x * BALL_SPEED * state->dt;
+            }
         }
 
         SDL_SetRenderDrawColor(state->renderer, bg_color.r, bg_color.g, bg_color.b, bg_color.a);
