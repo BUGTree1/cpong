@@ -12,12 +12,17 @@
     (c >> 8 * 0) & 0xFF             \
 })
 
-#define FPS_AVG_COUNT 200
-#define BALL_SIZE     0.06f
-// in absolute screen sizes per second
-#define BALL_SPEED    0.5f
-#define PADDLE_WIDTH  0.1f
-#define PADDLE_LENGTH 0.3f
+// SPEEDs are in absolute screen sizes per second
+
+#define FPS_AVG_COUNT  1000
+#define BALL_SIZE      0.06f
+#define BALL_SPEED     0.5f
+#define PADDLE_PADDING 0.04f
+#define PADDLE_WIDTH   0.04f
+#define PADDLE_LENGTH  0.25f
+#define PADDLE_SPEED   0.6f
+#define NET_RESOLUTION 8
+#define NET_WIDTH      0.01f
 
 typedef struct {
     float x;
@@ -37,6 +42,9 @@ typedef struct {
 
     Vector2f ball_pos;
     Vector2f ball_vel;
+
+    float left_paddle_pos;
+    float right_paddle_pos;
 
     float dt;
 
@@ -99,6 +107,12 @@ void draw_norm_rect(Game_State* state, SDL_Color* c, float x, float y, float w, 
     SDL_RenderFillRect(state->renderer, &state->tmp_rect);
 }
 
+void draw_net(Game_State* state, SDL_Color* c) {
+    for(size_t i = 0; i < NET_RESOLUTION; i++) {
+        draw_norm_rect(state, c, 0.5f - (NET_WIDTH / 2.0f), (1.0f / (NET_RESOLUTION * 2)) * i * 2, NET_WIDTH, 1.0f / (NET_RESOLUTION * 2));
+    }
+}
+
 int main(int argc, char** argv) {
     UNUSED(argc);UNUSED(argv);
 
@@ -121,10 +135,18 @@ int main(int argc, char** argv) {
     SDL_Color bg_color = HEX_TO_RGB(0x151020FF); // TODO: Flicker on score
     SDL_Color fg_color = HEX_TO_RGB(0xFF0000FF); // TODO: Flicker on score
 
-    state->ball_pos.x = 0.5f - (BALL_SIZE/2.0f);
-    state->ball_pos.y = 0.5f - (BALL_SIZE/2.0f);
+    state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
+    state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
     state->ball_vel.x = 0.8f;
     state->ball_vel.y = 1.0f;
+
+    state->left_paddle_pos  = 0.5f - (PADDLE_LENGTH / 2.0f);
+    state->right_paddle_pos = 0.5f - (PADDLE_LENGTH / 2.0f);
+
+    bool left_paddle_down_key_state  = false;
+    bool left_paddle_up_key_state    = false;
+    bool right_paddle_down_key_state = false;
+    bool right_paddle_up_key_state   = false;
 
     uint64_t pc_prev = SDL_GetPerformanceCounter();
     uint64_t pc_now  = SDL_GetPerformanceCounter();
@@ -137,8 +159,7 @@ int main(int argc, char** argv) {
     float fps_avg = 0.0f;
 
     bool quit = false;
-    while(!quit)
-    {
+    while(!quit) {
         pc_now  = SDL_GetPerformanceCounter();
         pc_dt   = pc_now - pc_prev;
         pc_prev = pc_now;
@@ -158,6 +179,19 @@ int main(int argc, char** argv) {
             fps_counter++;
         }
 
+        if(left_paddle_down_key_state && state->left_paddle_pos + state->dt * PADDLE_SPEED < 1.0f - PADDLE_LENGTH){
+            state->left_paddle_pos  += state->dt * PADDLE_SPEED;
+        }
+        if(left_paddle_up_key_state && state->left_paddle_pos + state->dt * PADDLE_SPEED > 0.0f)    { 
+            state->left_paddle_pos  -= state->dt * PADDLE_SPEED; 
+        }
+        if(right_paddle_down_key_state && state->right_paddle_pos + state->dt * PADDLE_SPEED < 1.0f - PADDLE_LENGTH) { 
+            state->right_paddle_pos += state->dt * PADDLE_SPEED; 
+        }
+        if(right_paddle_up_key_state && state->right_paddle_pos + state->dt * PADDLE_SPEED > 0.0f)   { 
+            state->right_paddle_pos -= state->dt * PADDLE_SPEED; 
+        }
+
         if(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE ||
            state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) < 0.0f) {
             state->ball_vel.x *= -1;
@@ -174,20 +208,48 @@ int main(int argc, char** argv) {
         SDL_SetRenderDrawColor(state->renderer, bg_color.r, bg_color.g, bg_color.b, bg_color.a);
         SDL_RenderClear(state->renderer);
 
+        draw_net(state, &fg_color);
+
+        draw_norm_rect(state, &fg_color, PADDLE_PADDING, state->left_paddle_pos, PADDLE_WIDTH, PADDLE_LENGTH);
+        draw_norm_rect(state, &fg_color, 1.0f - PADDLE_WIDTH - PADDLE_PADDING, state->right_paddle_pos, PADDLE_WIDTH, PADDLE_LENGTH);
+
         draw_norm_rect(state, &fg_color, state->ball_pos.x, state->ball_pos.y, BALL_SIZE, BALL_SIZE);
 
         SDL_RenderPresent(state->renderer);
 
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
-            if(event.type == SDL_EVENT_QUIT)
-            {
+            if(event.type == SDL_EVENT_QUIT) {
                 quit = true;
-            }
-            if(event.type == SDL_EVENT_WINDOW_RESIZED)
-            {
+            }else if(event.type == SDL_EVENT_WINDOW_RESIZED) {
                 state->window_size.x = event.window.data1;
                 state->window_size.y = event.window.data2;
+            }else if(event.type == SDL_EVENT_KEY_DOWN) {
+                if(event.key.key == SDLK_W) {
+                    left_paddle_up_key_state = true;
+                }
+                if(event.key.key == SDLK_S) {
+                    left_paddle_down_key_state = true;
+                }
+                if(event.key.key == SDLK_UP) {
+                    right_paddle_up_key_state = true;
+                }
+                if(event.key.key == SDLK_DOWN) {
+                    right_paddle_down_key_state = true;
+                }
+            }else if(event.type == SDL_EVENT_KEY_UP) {
+                if(event.key.key == SDLK_W) {
+                    left_paddle_up_key_state = false;
+                }
+                if(event.key.key == SDLK_S) {
+                    left_paddle_down_key_state = false;
+                }
+                if(event.key.key == SDLK_UP) {
+                    right_paddle_up_key_state = false;
+                }
+                if(event.key.key == SDLK_DOWN) {
+                    right_paddle_down_key_state = false;
+                }
             }
         }
     }
