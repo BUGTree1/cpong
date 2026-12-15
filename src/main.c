@@ -133,7 +133,7 @@ int main(int argc, char** argv) {
     printf("Renderer: %s\n", SDL_GetRendererName(state->renderer));
 
     SDL_Color bg_color = HEX_TO_RGB(0x151020FF); // TODO: Flicker on score
-    SDL_Color fg_color = HEX_TO_RGB(0x302080FF); // TODO: Flicker on score
+    SDL_Color fg_color = HEX_TO_RGB(0x4422CCFF); // TODO: Flicker on score
 
     state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
     state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
