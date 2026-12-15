@@ -1,0 +1,201 @@
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_stdinc.h>
+
+#define UNUSED(v) (void)(v)
+#define HEX_TO_RGB(c) ((SDL_Color){ \
+    (c >> 8 * 3) & 0xFF,            \
+    (c >> 8 * 2) & 0xFF,            \
+    (c >> 8 * 1) & 0xFF,            \
+    (c >> 8 * 0) & 0xFF             \
+})
+
+#define FPS_AVG_COUNT 200
+#define BALL_SIZE     0.06f
+// in absolute screen sizes per second
+#define BALL_SPEED    0.5f
+#define PADDLE_WIDTH  0.1f
+#define PADDLE_LENGTH 0.3f
+
+typedef struct {
+    float x;
+    float y;
+} Vector2f;
+
+typedef struct {
+    size_t x;
+    size_t y;
+} Vector2s;
+
+typedef struct {
+    SDL_Window*   window;
+    SDL_Renderer* renderer;
+
+    Vector2s window_size;
+
+    Vector2f ball_pos;
+    Vector2f ball_vel;
+
+    float dt;
+
+    SDL_FRect tmp_rect;
+} Game_State;
+
+Vector2f v2f_add(Vector2f a, Vector2f b) {
+    return (Vector2f){a.x + b.x, a.y + b.y};
+}
+Vector2f v2f_sub(Vector2f a, Vector2f b) {
+    return (Vector2f){a.x - b.x, a.y - b.y};
+}
+Vector2f v2f_mul(Vector2f a, Vector2f b) {
+    return (Vector2f){a.x * b.x, a.y * b.y};
+}
+Vector2f v2f_div(Vector2f a, Vector2f b) {
+    return (Vector2f){a.x / b.x, a.y / b.y};
+}
+void v2fpnp_add(Vector2f* a, Vector2f b) {
+    a->x = a->x + b.x; a->y = a->y + b.y;
+}
+void v2fpnp_sub(Vector2f* a, Vector2f b) {
+    a->x = a->x - b.x; a->y = a->y - b.y;
+}
+void v2fpnp_mul(Vector2f* a, Vector2f b) {
+    a->x = a->x * b.x; a->y = a->y * b.y;
+}
+void v2fpnp_div(Vector2f* a, Vector2f b) {
+    a->x = a->x / b.x; a->y = a->y / b.y;
+}
+void v2fp_add(Vector2f* a, Vector2f* b) {
+    a->x = a->x + b->x; a->y = a->y + b->y;
+}
+void v2fp_sub(Vector2f* a, Vector2f* b) {
+    a->x = a->x - b->x; a->y = a->y - b->y;
+}
+void v2fp_mul(Vector2f* a, Vector2f* b) {
+    a->x = a->x * b->x; a->y = a->y * b->y;
+}
+void v2fp_div(Vector2f* a, Vector2f* b) {
+    a->x = a->x / b->x; a->y = a->y / b->y;
+}
+
+void error(const char* msg) {
+    fprintf(stdout, "%s\n", msg);
+    exit(1);
+}
+
+void error_sdl(const char* msg) {
+    fprintf(stdout, "%s\nSDL_Error: %s\n", msg, SDL_GetError());
+    exit(1);
+}
+
+void draw_norm_rect(Game_State* state, SDL_Color* c, float x, float y, float w, float h) {
+    state->tmp_rect.x = x * state->window_size.x;
+    state->tmp_rect.y = y * state->window_size.y;
+    state->tmp_rect.w = w * state->window_size.x;
+    state->tmp_rect.h = h * state->window_size.y;
+    SDL_SetRenderDrawColor(state->renderer, c->r, c->g, c->b, c->a);
+    SDL_RenderFillRect(state->renderer, &state->tmp_rect);
+}
+
+int main(int argc, char** argv) {
+    UNUSED(argc);UNUSED(argv);
+
+    Game_State* state = malloc(sizeof(Game_State));
+    memset(state, 0, sizeof(Game_State));
+
+    state->window_size.x = 800;
+    state->window_size.y = 600;
+
+    if(!SDL_Init(SDL_INIT_VIDEO)) error_sdl("Could not initialize SDL3!");
+
+    state->window = SDL_CreateWindow("Ping Poggers", state->window_size.x, state->window_size.y, SDL_WINDOW_RESIZABLE);
+    if(!state->window) error_sdl("Could not create the window!");
+        
+    state->renderer = SDL_CreateRenderer(state->window, NULL);
+    if(!state->renderer) error_sdl("Could not create the renderer!");
+
+    printf("Renderer: %s\n", SDL_GetRendererName(state->renderer));
+
+    SDL_Color bg_color = HEX_TO_RGB(0x151020FF); // TODO: Flicker on score
+    SDL_Color fg_color = HEX_TO_RGB(0xFF0000FF); // TODO: Flicker on score
+
+    state->ball_pos.x = 0.5f - (BALL_SIZE/2.0f);
+    state->ball_pos.y = 0.5f - (BALL_SIZE/2.0f);
+    state->ball_vel.x = 0.8f;
+    state->ball_vel.y = 1.0f;
+
+    uint64_t pc_prev = SDL_GetPerformanceCounter();
+    uint64_t pc_now  = SDL_GetPerformanceCounter();
+    uint64_t pc_freq = SDL_GetPerformanceFrequency();
+    uint64_t pc_dt   = 0;
+    float fps = 0.0f;
+
+    size_t fps_counter = 0;
+    float fps_arr[FPS_AVG_COUNT];
+    float fps_avg = 0.0f;
+
+    bool quit = false;
+    while(!quit)
+    {
+        pc_now  = SDL_GetPerformanceCounter();
+        pc_dt   = pc_now - pc_prev;
+        pc_prev = pc_now;
+        state->dt = (float)((double)pc_dt / (double)pc_freq);
+        fps = 1 / state->dt;
+
+        if(fps_counter >= FPS_AVG_COUNT) {
+            fps_counter = 0;
+            fps_avg = 0.0f;
+            for (size_t i = 0; i < FPS_AVG_COUNT; i++) {
+                fps_avg += fps_arr[i];
+            }
+            fps_avg /= FPS_AVG_COUNT;
+            printf("FPS: %f (DT: %f)\n", fps_avg, state->dt);
+        }else{
+            fps_arr[fps_counter] = fps;
+            fps_counter++;
+        }
+
+        if(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE ||
+           state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) < 0.0f) {
+            state->ball_vel.x *= -1;
+        }else{
+            state->ball_pos.x += state->ball_vel.x * BALL_SPEED * state->dt;
+        }
+        if(state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE ||
+           state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) < 0.0f) {
+            state->ball_vel.y *= -1;
+        }else{
+            state->ball_pos.y += state->ball_vel.y * BALL_SPEED * state->dt;
+        }
+
+        SDL_SetRenderDrawColor(state->renderer, bg_color.r, bg_color.g, bg_color.b, bg_color.a);
+        SDL_RenderClear(state->renderer);
+
+        draw_norm_rect(state, &fg_color, state->ball_pos.x, state->ball_pos.y, BALL_SIZE, BALL_SIZE);
+
+        SDL_RenderPresent(state->renderer);
+
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if(event.type == SDL_EVENT_QUIT)
+            {
+                quit = true;
+            }
+            if(event.type == SDL_EVENT_WINDOW_RESIZED)
+            {
+                state->window_size.x = event.window.data1;
+                state->window_size.y = event.window.data2;
+            }
+        }
+    }
+
+    SDL_DestroyRenderer(state->renderer);
+    SDL_DestroyWindow(state->window);
+
+    SDL_Quit();
+
+    return 0;
+}
