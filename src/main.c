@@ -301,10 +301,10 @@ bool rect_line_collides(float rx, float ry, float rw, float rh, float lx, float 
 }
 
 void draw_norm_rect(Game_State* state, SDL_Color* c, float x, float y, float w, float h) {
-    state->tmp_rect.x = x * state->window_size.x;
-    state->tmp_rect.y = y * state->window_size.y;
-    state->tmp_rect.w = w * state->window_size.x;
-    state->tmp_rect.h = h * state->window_size.y;
+    state->tmp_rect.x = state->playfield.x + x * state->playfield.w;
+    state->tmp_rect.y = state->playfield.y + y * state->playfield.h;
+    state->tmp_rect.w = w * state->playfield.w;
+    state->tmp_rect.h = h * state->playfield.h;
     SDL_SetRenderDrawColor(state->renderer, c->r, c->g, c->b, c->a);
     SDL_RenderFillRect(state->renderer, &state->tmp_rect);
 }
@@ -401,8 +401,6 @@ int main(int argc, char** argv) {
 
     float score_timer = 0.0f;
 
-    float window_ratio = 0.0f;
-
     uint64_t pc_prev = SDL_GetPerformanceCounter();
     uint64_t pc_now  = SDL_GetPerformanceCounter();
     uint64_t pc_freq = SDL_GetPerformanceFrequency();
@@ -435,7 +433,6 @@ int main(int argc, char** argv) {
             fps_counter++;
         }
 
-        window_ratio = (float)state->window_size.x / (float)state->window_size.y;
         state->playfield.w = GAME_RATIO * (float)state->window_size.y;
         state->playfield.h = (float)state->window_size.y;
         state->playfield.x = ((float)state->window_size.x - state->playfield.w) / 2.0f;
