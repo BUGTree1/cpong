@@ -18,12 +18,14 @@
 // FONT_SPACING is the multiplier for font width that gets the next character position
 
 #define FPS_AVG_COUNT          1000
-#define BALL_SIZE              0.06f
+#define GAME_RATIO             (16.0f / 9.0f)
+#define BALL_WIDTH             0.04f
+#define BALL_HEIGHT            (BALL_WIDTH * GAME_RATIO)
 #define BALL_SPEED             0.75f
 #define BALL_SERVE_VEL         0.90f
 #define DEFLECT_STRENGTH       1.2f
 #define PADDLE_PADDING         0.04f
-#define PADDLE_WIDTH           0.04f
+#define PADDLE_WIDTH           0.03f
 #define PADDLE_LENGTH          0.25f
 #define PADDLE_SPEED           0.6f
 #define NET_RESOLUTION         8
@@ -38,8 +40,7 @@
 #define FONT_HEIGHT            5
 #define FONT_ASPECT            ((float)FONT_WIDTH / (float)FONT_HEIGHT)
 #define FONT_SPACING           (1.0f + 1.0f / (float)FONT_WIDTH)
-#define FONT_SIZE              0.08f
-#define GAME_RATIO             (16.0f / 9.0f)
+#define FONT_SIZE              0.06f
 
 #define WHITE 0xFF,0xFF,0xFF,0xFF
 #define BLACK 0x00,0x00,0x00,0xFF
@@ -315,6 +316,14 @@ void draw_net(Game_State* state, SDL_Color* c) {
     }
 }
 
+float draw_number_width(SDL_Texture** font_textures, float h, size_t number) {
+    size_t number_len = num_digits(number);
+    float tex_w = 0;
+    float tex_h = 0;
+    SDL_GetTextureSize(font_textures[0], &tex_w, &tex_h);
+    return number_len * (FONT_ASPECT * h) + (number_len - 1) * ((FONT_SPACING - 1.0f) * FONT_ASPECT * h);
+}
+
 void draw_texture_norm_color(Game_State* state, SDL_Texture* texture, SDL_Color* c, float x, float y, float w, float h) {
     state->tmp_rect.x = state->playfield.x + x * state->playfield.w;
     state->tmp_rect.y = state->playfield.y + y * state->playfield.h;
@@ -325,22 +334,14 @@ void draw_texture_norm_color(Game_State* state, SDL_Texture* texture, SDL_Color*
     SDL_RenderTexture(state->renderer, texture, NULL, &state->tmp_rect);
 }
 
-float draw_number_width(SDL_Texture** font_textures, float h, size_t number) {
-    size_t number_len = num_digits(number);
-    float tex_w = 0;
-    float tex_h = 0;
-    SDL_GetTextureSize(font_textures[0], &tex_w, &tex_h);
-    return number_len * (FONT_ASPECT * h) + (number_len - 1) * ((FONT_SPACING - 1.0f) * FONT_ASPECT * h);
-}
-
 void draw_number(Game_State* state, SDL_Texture** font_textures, SDL_Color* color, float x, float y, float h, size_t number) {
     size_t number_len = num_digits(number) - 1;
     size_t i = 0;
     if(number == 0) {
-        draw_texture_norm_color(state, font_textures[0], color, x, y, FONT_ASPECT * h, h);
+        draw_texture_norm_color(state, font_textures[0], color, x, y, FONT_ASPECT * h, h * GAME_RATIO);
     }
     while(number > 0) {
-        draw_texture_norm_color(state, font_textures[number % 10], color, x + (number_len - i) * (FONT_SPACING * FONT_ASPECT * h), y, FONT_ASPECT * h, h);
+        draw_texture_norm_color(state, font_textures[number % 10], color, x + (number_len - i) * (FONT_SPACING * FONT_ASPECT * h), y, FONT_ASPECT * h, h * GAME_RATIO);
         number /= 10;
         i++;
     }
@@ -386,8 +387,8 @@ int main(int argc, char** argv) {
     Vector3f fg_color_hsv = FG_HSV;
 
     //state->ball_pos.x = PADDLE_PADDING - (BALL_SIZE / 4.0f);
-    state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
-    state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
+    state->ball_pos.x = 0.5f - (BALL_WIDTH / 2.0f);
+    state->ball_pos.y = 0.5f - (BALL_HEIGHT / 2.0f);
     state->ball_vel.x = BALL_SERVE_VEL;
     state->ball_vel.y = BALL_SERVE_VEL;
 
@@ -461,9 +462,9 @@ int main(int argc, char** argv) {
             //state->ball_pos.y -= state->dt * PADDLE_SPEED; 
         }
 
-        if(state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE){
+        if(state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) > 1.0f - BALL_HEIGHT){
             state->ball_vel.y *= -1;
-            state->ball_pos.y = 1.0f - BALL_SIZE;
+            state->ball_pos.y = 1.0f - BALL_HEIGHT;
         } else if(state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) < 0.0f) {
             state->ball_vel.y *= -1;
             state->ball_pos.y = 0.0f;
@@ -471,28 +472,28 @@ int main(int argc, char** argv) {
             state->ball_pos.y += state->ball_vel.y * BALL_SPEED * state->dt;
         }
 
-        if(rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, PADDLE_PADDING + PADDLE_WIDTH, state->left_paddle_pos, PADDLE_LENGTH)) {
+        if(rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_WIDTH, BALL_HEIGHT, PADDLE_PADDING + PADDLE_WIDTH, state->left_paddle_pos, PADDLE_LENGTH)) {
             state->ball_vel.x *= -1;
-            state->ball_vel.y = (((state->ball_pos.y - state->left_paddle_pos + BALL_SIZE) / (PADDLE_LENGTH + BALL_SIZE)) * 2 - 1) * DEFLECT_STRENGTH;
+            state->ball_vel.y = (((state->ball_pos.y - state->left_paddle_pos + BALL_HEIGHT) / (PADDLE_LENGTH + BALL_HEIGHT)) * 2 - 1) * DEFLECT_STRENGTH;
             state->ball_pos.x = PADDLE_PADDING + PADDLE_WIDTH;
-        }else if(rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, 1.0f - PADDLE_PADDING - PADDLE_WIDTH, state->right_paddle_pos, PADDLE_LENGTH)){
+        }else if(rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_WIDTH, BALL_HEIGHT, 1.0f - PADDLE_PADDING - PADDLE_WIDTH, state->right_paddle_pos, PADDLE_LENGTH)){
             state->ball_vel.x *= -1;
-            state->ball_vel.y = (((state->ball_pos.y - state->right_paddle_pos + BALL_SIZE) / (PADDLE_LENGTH + BALL_SIZE)) * 2 - 1) * DEFLECT_STRENGTH;
-            state->ball_pos.x = 1.0f - PADDLE_PADDING - PADDLE_WIDTH - BALL_SIZE;
+            state->ball_vel.y = (((state->ball_pos.y - state->right_paddle_pos + BALL_HEIGHT) / (PADDLE_LENGTH + BALL_HEIGHT)) * 2 - 1) * DEFLECT_STRENGTH;
+            state->ball_pos.x = 1.0f - PADDLE_PADDING - PADDLE_WIDTH - BALL_WIDTH;
         }else{
-            if(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE) {
+            if(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) > 1.0f - BALL_WIDTH) {
                 state->score_left++;
                 //printf("LEFT SCORED! SCORE: %ld:%ld\n", state->score_left, state->score_right);
-                state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
-                state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
+                state->ball_pos.x = 0.5f - (BALL_WIDTH / 2.0f);
+                state->ball_pos.y = 0.5f - (BALL_HEIGHT / 2.0f);
                 state->ball_vel.x = BALL_SERVE_VEL;
                 state->ball_vel.y = BALL_SERVE_VEL;
                 score_timer = SCORE_DURATION;
             }else if(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) < 0.0f) {
                 state->score_right++;
                 //printf("RIGHT SCORED! SCORE: %ld:%ld\n", state->score_left, state->score_right);
-                state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
-                state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
+                state->ball_pos.x = 0.5f - (BALL_WIDTH / 2.0f);
+                state->ball_pos.y = 0.5f - (BALL_HEIGHT / 2.0f);
                 state->ball_vel.x = BALL_SERVE_VEL;
                 state->ball_vel.y = BALL_SERVE_VEL;
                 score_timer = SCORE_DURATION;
@@ -515,7 +516,7 @@ int main(int argc, char** argv) {
         draw_norm_rect(state, &fg_color, PADDLE_PADDING, state->left_paddle_pos, PADDLE_WIDTH, PADDLE_LENGTH);
         draw_norm_rect(state, &fg_color, 1.0f - PADDLE_WIDTH - PADDLE_PADDING, state->right_paddle_pos, PADDLE_WIDTH, PADDLE_LENGTH);
 
-        draw_norm_rect(state, &fg_color, state->ball_pos.x, state->ball_pos.y, BALL_SIZE, BALL_SIZE);
+        draw_norm_rect(state, &fg_color, state->ball_pos.x, state->ball_pos.y, BALL_WIDTH, BALL_HEIGHT);
 
         draw_number(state, font_textures, &fg_color, 0.5f - SCORE_PADDING - draw_number_width(font_textures, FONT_SIZE, state->score_left), 0.0f, FONT_SIZE, state->score_left);
         draw_number(state, font_textures, &fg_color, 0.5f + SCORE_PADDING, 0.0f, FONT_SIZE, state->score_right);
