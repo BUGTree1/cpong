@@ -17,25 +17,29 @@
 // FONT_SIZE is the default font height in absolute screen size
 // FONT_SPACING is the multiplier for font width that gets the next character position
 
-#define FPS_AVG_COUNT  1000
-#define BALL_SIZE      0.06f
-#define BALL_SPEED     0.5f
-#define PADDLE_PADDING 0.04f
-#define PADDLE_WIDTH   0.04f
-#define PADDLE_LENGTH  0.25f
-#define PADDLE_SPEED   0.6f
-#define NET_RESOLUTION 8
-#define NET_WIDTH      0.01f
-#define SCORE_PADDING  0.04f
-#define SCORE_DURATION 2.0f
-#define FONT_WIDTH     3
-#define FONT_HEIGHT    5
-#define FONT_ASPECT    ((float)FONT_WIDTH / (float)FONT_HEIGHT)
-#define FONT_SPACING   (1.0f + 1.0f / (float)FONT_WIDTH)
-#define FONT_SIZE      0.08f
+#define FPS_AVG_COUNT          1000
+#define BALL_SIZE              0.06f
+#define BALL_SPEED             0.5f
+#define PADDLE_PADDING         0.04f
+#define PADDLE_WIDTH           0.04f
+#define PADDLE_LENGTH          0.25f
+#define PADDLE_SPEED           0.6f
+#define NET_RESOLUTION         8
+#define NET_WIDTH              0.01f
+#define SCORE_PADDING          0.04f
+#define SCORE_DURATION         0.4f
+#define SCORE_FLICKER_SPEED    7.0f
+#define SCORE_FLICKER_STRENGTH 80.0f
+#define BG_HSV                 ((Vector3f){250.0f, 1.0f, 0.1f})
+#define FG_HSV                 ((Vector3f){200.0f, 1.0f, 0.8f})
+#define FONT_WIDTH             3
+#define FONT_HEIGHT            5
+#define FONT_ASPECT            ((float)FONT_WIDTH / (float)FONT_HEIGHT)
+#define FONT_SPACING           (1.0f + 1.0f / (float)FONT_WIDTH)
+#define FONT_SIZE              0.08f
 
-#define WHITE          0xFF,0xFF,0xFF,0xFF
-#define BLACK          0x00,0x00,0x00,0xFF
+#define WHITE 0xFF,0xFF,0xFF,0xFF
+#define BLACK 0x00,0x00,0x00,0xFF
 
 typedef struct {
     float x;
@@ -46,6 +50,12 @@ typedef struct {
     size_t x;
     size_t y;
 } Vector2s;
+
+typedef struct {
+    float x;
+    float y;
+    float z;
+} Vector3f;
 
 typedef struct {
     SDL_Window*   window;
@@ -196,6 +206,43 @@ void v2fp_div(Vector2f* a, Vector2f* b) {
     a->x = a->x / b->x; a->y = a->y / b->y;
 }
 
+Vector3f v3f_add(Vector3f a, Vector3f b) {
+    return (Vector3f){a.x + b.x, a.y + b.y, a.z + b.z};
+}
+Vector3f v3f_sub(Vector3f a, Vector3f b) {
+    return (Vector3f){a.x - b.x, a.y - b.y, a.z - b.z};
+}
+Vector3f v3f_mul(Vector3f a, Vector3f b) {
+    return (Vector3f){a.x * b.x, a.y * b.y, a.z * b.z};
+}
+Vector3f v3f_div(Vector3f a, Vector3f b) {
+    return (Vector3f){a.x / b.x, a.y / b.y, a.z / b.z};
+}
+void v3fpnp_add(Vector3f* a, Vector3f b) {
+    a->x = a->x + b.x; a->y = a->y + b.y; a->z = a->z + b.z;
+}
+void v3fpnp_sub(Vector3f* a, Vector3f b) {
+    a->x = a->x - b.x; a->y = a->y - b.y; a->z = a->z - b.z;
+}
+void v3fpnp_mul(Vector3f* a, Vector3f b) {
+    a->x = a->x * b.x; a->y = a->y * b.y; a->z = a->z * b.z;
+}
+void v3fpnp_div(Vector3f* a, Vector3f b) {
+    a->x = a->x / b.x; a->y = a->y / b.y; a->z = a->z / b.z;
+}
+void v3fp_add(Vector3f* a, Vector3f* b) {
+    a->x = a->x + b->x; a->y = a->y + b->y; a->z = a->z + b->z;
+}
+void v3fp_sub(Vector3f* a, Vector3f* b) {
+    a->x = a->x - b->x; a->y = a->y - b->y; a->z = a->z - b->z;
+}
+void v3fp_mul(Vector3f* a, Vector3f* b) {
+    a->x = a->x * b->x; a->y = a->y * b->y; a->z = a->z * b->z;
+}
+void v3fp_div(Vector3f* a, Vector3f* b) {
+    a->x = a->x / b->x; a->y = a->y / b->y; a->z = a->z / b->z;
+}
+
 size_t num_digits(size_t number) {
     if(number == 0) return 1;
     size_t i = 0;
@@ -206,31 +253,33 @@ size_t num_digits(size_t number) {
     return i;
 }
 
-void hsv_to_rgb(float hue, float saturation, float value, SDL_Color* color)
+void hsv_to_rgb(Vector3f* hsv, float alpha, SDL_Color* color)
 {
     // Red channel
-    float k = fmodf((5.0f + hue/60.0f), 6);
+    float k = fmodf((5.0f + hsv->x/60.0f), 6);
     float t = 4.0f - k;
     k = (t < k)? t : k;
     k = (k < 1)? k : 1;
     k = (k > 0)? k : 0;
-    color->r = (unsigned char)((value - value*saturation*k)*255.0f + 0.5f);
+    color->r = (unsigned char)((hsv->z - hsv->z*hsv->y*k)*255.0f + 0.5f);
 
     // Green channel
-    k = fmodf((3.0f + hue/60.0f), 6);
+    k = fmodf((3.0f + hsv->x/60.0f), 6);
     t = 4.0f - k;
     k = (t < k)? t : k;
     k = (k < 1)? k : 1;
     k = (k > 0)? k : 0;
-    color->g = (unsigned char)((value - value*saturation*k)*255.0f + 0.5f);
+    color->g = (unsigned char)((hsv->z - hsv->z*hsv->y*k)*255.0f + 0.5f);
 
     // Blue channel
-    k = fmodf((1.0f + hue/60.0f), 6);
+    k = fmodf((1.0f + hsv->x/60.0f), 6);
     t = 4.0f - k;
     k = (t < k)? t : k;
     k = (k < 1)? k : 1;
     k = (k > 0)? k : 0;
-    color->b = (unsigned char)((value - value*saturation*k)*255.0f + 0.5f);
+    color->b = (unsigned char)((hsv->z - hsv->z*hsv->y*k)*255.0f + 0.5f);
+
+    color->a = (unsigned char)(alpha * 255.0f);
 }
 
 void error(const char* msg) {
@@ -329,12 +378,8 @@ int main(int argc, char** argv) {
     //SDL_Color fg_color = HEX_TO_RGB(0x4422CCFF); // TODO: Flicker on score
     SDL_Color bg_color;
     SDL_Color fg_color;
-    bg_color.a = 0xFF;
-    fg_color.a = 0xFF;
-    hsv_to_rgb(250.0f, 1.0f, 0.1f, &bg_color);
-    hsv_to_rgb(200.0f, 1.0f, 0.8f, &fg_color);
-    printf("bg r: %p, g: %p, b: %p, a: %p\n", bg_color.r, bg_color.g, bg_color.b, bg_color.a);
-    printf("fg r: %p, g: %p, b: %p, a: %p\n", fg_color.r, fg_color.g, fg_color.b, fg_color.a);
+    Vector3f bg_color_hsv = BG_HSV;
+    Vector3f fg_color_hsv = FG_HSV;
 
     //state->ball_pos.x = PADDLE_PADDING - (BALL_SIZE / 4.0f);
     state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
@@ -436,6 +481,10 @@ int main(int argc, char** argv) {
         }
 
         if(score_timer > 0.0f) score_timer = maxf(score_timer - state->dt, 0.0f);
+
+        fg_color_hsv.x = FG_HSV.x + sin(score_timer * SCORE_FLICKER_SPEED) * SCORE_FLICKER_STRENGTH;
+        hsv_to_rgb(&bg_color_hsv, 1.0f, &bg_color);
+        hsv_to_rgb(&fg_color_hsv, 1.0f, &fg_color);
 
         SDL_SetRenderDrawColor(state->renderer, bg_color.r, bg_color.g, bg_color.b, bg_color.a);
         SDL_RenderClear(state->renderer);
