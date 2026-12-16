@@ -316,10 +316,10 @@ void draw_net(Game_State* state, SDL_Color* c) {
 }
 
 void draw_texture_norm_color(Game_State* state, SDL_Texture* texture, SDL_Color* c, float x, float y, float w, float h) {
-    state->tmp_rect.x = x * state->window_size.x;
-    state->tmp_rect.y = y * state->window_size.y;
-    state->tmp_rect.w = w * state->window_size.x;
-    state->tmp_rect.h = h * state->window_size.y;
+    state->tmp_rect.x = state->playfield.x + x * state->playfield.w;
+    state->tmp_rect.y = state->playfield.y + y * state->playfield.h;
+    state->tmp_rect.w = w * state->playfield.w;
+    state->tmp_rect.h = h * state->playfield.h;
     SDL_SetTextureColorMod(texture, c->r, c->g, c->b);
     SDL_SetTextureAlphaMod(texture, c->a);
     SDL_RenderTexture(state->renderer, texture, NULL, &state->tmp_rect);
@@ -525,8 +525,8 @@ int main(int argc, char** argv) {
 
         draw_number(state, font_textures, &fg_color, 1.0f - draw_number_width(font_textures, 0.02f, fps_avg), 0.0f, 0.02f, fps_avg);
 
-        SDL_SetRenderDrawColor(state->renderer, fg_color.r, fg_color.g, fg_color.b, fg_color.a);
-        SDL_RenderRect(state->renderer, &state->playfield);
+        //SDL_SetRenderDrawColor(state->renderer, fg_color.r, fg_color.g, fg_color.b, fg_color.a);
+        //SDL_RenderRect(state->renderer, &state->playfield);
 
         SDL_RenderPresent(state->renderer);
 
