@@ -494,6 +494,17 @@ int main(int argc, char** argv) {
         hsv_to_rgb(&bg_color_hsv, 1.0f, &bg_color);
         hsv_to_rgb(&fg_color_hsv, 1.0f, &fg_color);
 
+        float window_ratio = (float)state->window_size.x / (float)state->window_size.y;
+        float game_ratio = 16.0f / 9.0f;
+        //printf("wr: %f, gr: %f\n", window_ratio, game_ratio);
+        //printf("ww: %ld, wh: %ld\n", state->window_size.x, state->window_size.y);
+        float playfield_width  = game_ratio * (float)state->window_size.y;
+        float playfield_height = (float)state->window_size.y;
+        if(playfield_width > state->window_size.x) {
+            playfield_width  = (float)state->window_size.x;
+            playfield_height = (float)state->window_size.x / game_ratio;
+        }
+
         SDL_SetRenderDrawColor(state->renderer, bg_color.r, bg_color.g, bg_color.b, bg_color.a);
         SDL_RenderClear(state->renderer);
 
@@ -507,7 +518,14 @@ int main(int argc, char** argv) {
         draw_number(state, font_textures, &fg_color, 0.5f - SCORE_PADDING - draw_number_width(font_textures, FONT_SIZE, state->score_left), 0.0f, FONT_SIZE, state->score_left);
         draw_number(state, font_textures, &fg_color, 0.5f + SCORE_PADDING, 0.0f, FONT_SIZE, state->score_right);
 
-        draw_number(state, font_textures, &fg_color, 1.0f - draw_number_width(font_textures, 0.05f, fps_avg), 0.0f, 0.05f, fps_avg);
+        draw_number(state, font_textures, &fg_color, 1.0f - draw_number_width(font_textures, 0.02f, fps_avg), 0.0f, 0.02f, fps_avg);
+
+        state->tmp_rect.x = (float)state->window_size.x > playfield_width ? (((float)state->window_size.x - playfield_width) / 2.0f) : 0.0f;
+        state->tmp_rect.y = (float)state->window_size.y > playfield_width ? (((float)state->window_size.y - playfield_height) / 2.0f) : 0.0f;
+        state->tmp_rect.w = playfield_width;
+        state->tmp_rect.h = playfield_height;
+        SDL_SetRenderDrawColor(state->renderer, fg_color.r, fg_color.g, fg_color.b, fg_color.a);
+        SDL_RenderRect(state->renderer, &state->tmp_rect);
 
         SDL_RenderPresent(state->renderer);
 
