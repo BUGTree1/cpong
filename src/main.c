@@ -507,6 +507,8 @@ int main(int argc, char** argv) {
         draw_number(state, font_textures, &fg_color, 0.5f - SCORE_PADDING - draw_number_width(font_textures, FONT_SIZE, state->score_left), 0.0f, FONT_SIZE, state->score_left);
         draw_number(state, font_textures, &fg_color, 0.5f + SCORE_PADDING, 0.0f, FONT_SIZE, state->score_right);
 
+        draw_number(state, font_textures, &fg_color, 1.0f - draw_number_width(font_textures, 0.05f, fps_avg), 0.0f, 0.05f, fps_avg);
+
         SDL_RenderPresent(state->renderer);
 
         SDL_Event event;
