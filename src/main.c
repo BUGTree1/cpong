@@ -39,6 +39,7 @@
 #define FONT_ASPECT            ((float)FONT_WIDTH / (float)FONT_HEIGHT)
 #define FONT_SPACING           (1.0f + 1.0f / (float)FONT_WIDTH)
 #define FONT_SIZE              0.08f
+#define GAME_RATIO             (16.0f / 9.0f)
 
 #define WHITE 0xFF,0xFF,0xFF,0xFF
 #define BLACK 0x00,0x00,0x00,0xFF
@@ -64,6 +65,7 @@ typedef struct {
     SDL_Renderer* renderer;
 
     Vector2s window_size;
+    SDL_FRect playfield;
 
     Vector2f ball_pos;
     Vector2f ball_vel;
@@ -399,15 +401,17 @@ int main(int argc, char** argv) {
 
     float score_timer = 0.0f;
 
+    float window_ratio = 0.0f;
+
     uint64_t pc_prev = SDL_GetPerformanceCounter();
     uint64_t pc_now  = SDL_GetPerformanceCounter();
     uint64_t pc_freq = SDL_GetPerformanceFrequency();
     uint64_t pc_dt   = 0;
-    float fps = 0.0f;
 
     size_t fps_counter = 0;
     float fps_arr[FPS_AVG_COUNT];
     float fps_avg = 0.0f;
+    float fps = 0.0f;
 
     bool quit = false;
     while(!quit) {
@@ -429,6 +433,18 @@ int main(int argc, char** argv) {
         }else{
             fps_arr[fps_counter] = fps;
             fps_counter++;
+        }
+
+        window_ratio = (float)state->window_size.x / (float)state->window_size.y;
+        state->playfield.w = GAME_RATIO * (float)state->window_size.y;
+        state->playfield.h = (float)state->window_size.y;
+        state->playfield.x = ((float)state->window_size.x - state->playfield.x) / 2.0f;
+        state->playfield.y = 0.0f;
+        if(state->playfield.w > state->window_size.x) {
+            state->playfield.w = (float)state->window_size.x;
+            state->playfield.h = (float)state->window_size.x / GAME_RATIO;
+            state->playfield.x = 0.0f;
+            state->playfield.y = ((float)state->window_size.y - state->playfield.y) / 2.0f;
         }
 
         if(left_paddle_down_key_state && state->left_paddle_pos + state->dt * PADDLE_SPEED < 1.0f - PADDLE_LENGTH) {
@@ -494,17 +510,6 @@ int main(int argc, char** argv) {
         hsv_to_rgb(&bg_color_hsv, 1.0f, &bg_color);
         hsv_to_rgb(&fg_color_hsv, 1.0f, &fg_color);
 
-        float window_ratio = (float)state->window_size.x / (float)state->window_size.y;
-        float game_ratio = 16.0f / 9.0f;
-        //printf("wr: %f, gr: %f\n", window_ratio, game_ratio);
-        //printf("ww: %ld, wh: %ld\n", state->window_size.x, state->window_size.y);
-        float playfield_width  = game_ratio * (float)state->window_size.y;
-        float playfield_height = (float)state->window_size.y;
-        if(playfield_width > state->window_size.x) {
-            playfield_width  = (float)state->window_size.x;
-            playfield_height = (float)state->window_size.x / game_ratio;
-        }
-
         SDL_SetRenderDrawColor(state->renderer, bg_color.r, bg_color.g, bg_color.b, bg_color.a);
         SDL_RenderClear(state->renderer);
 
@@ -520,12 +525,8 @@ int main(int argc, char** argv) {
 
         draw_number(state, font_textures, &fg_color, 1.0f - draw_number_width(font_textures, 0.02f, fps_avg), 0.0f, 0.02f, fps_avg);
 
-        state->tmp_rect.x = (float)state->window_size.x > playfield_width ? (((float)state->window_size.x - playfield_width) / 2.0f) : 0.0f;
-        state->tmp_rect.y = (float)state->window_size.y > playfield_width ? (((float)state->window_size.y - playfield_height) / 2.0f) : 0.0f;
-        state->tmp_rect.w = playfield_width;
-        state->tmp_rect.h = playfield_height;
         SDL_SetRenderDrawColor(state->renderer, fg_color.r, fg_color.g, fg_color.b, fg_color.a);
-        SDL_RenderRect(state->renderer, &state->tmp_rect);
+        SDL_RenderRect(state->renderer, &state->playfield);
 
         SDL_RenderPresent(state->renderer);
 
