@@ -438,13 +438,13 @@ int main(int argc, char** argv) {
         window_ratio = (float)state->window_size.x / (float)state->window_size.y;
         state->playfield.w = GAME_RATIO * (float)state->window_size.y;
         state->playfield.h = (float)state->window_size.y;
-        state->playfield.x = ((float)state->window_size.x - state->playfield.x) / 2.0f;
+        state->playfield.x = ((float)state->window_size.x - state->playfield.w) / 2.0f;
         state->playfield.y = 0.0f;
         if(state->playfield.w > state->window_size.x) {
             state->playfield.w = (float)state->window_size.x;
             state->playfield.h = (float)state->window_size.x / GAME_RATIO;
             state->playfield.x = 0.0f;
-            state->playfield.y = ((float)state->window_size.y - state->playfield.y) / 2.0f;
+            state->playfield.y = ((float)state->window_size.y - state->playfield.h) / 2.0f;
         }
 
         if(left_paddle_down_key_state && state->left_paddle_pos + state->dt * PADDLE_SPEED < 1.0f - PADDLE_LENGTH) {
