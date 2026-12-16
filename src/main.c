@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_stdinc.h>
 
@@ -13,6 +14,8 @@
 })
 
 // SPEEDs are in absolute screen sizes per second
+// FONT_SIZE is the default font height in absolute screen size
+// FONT_SPACING is the multiplier for font width that gets the next character position
 
 #define FPS_AVG_COUNT  1000
 #define BALL_SIZE      0.06f
@@ -23,6 +26,16 @@
 #define PADDLE_SPEED   0.6f
 #define NET_RESOLUTION 8
 #define NET_WIDTH      0.01f
+#define SCORE_PADDING  0.04f
+#define SCORE_DURATION 2.0f
+#define FONT_WIDTH     3
+#define FONT_HEIGHT    5
+#define FONT_ASPECT    ((float)FONT_WIDTH / (float)FONT_HEIGHT)
+#define FONT_SPACING   (1.0f + 1.0f / (float)FONT_WIDTH)
+#define FONT_SIZE      0.08f
+
+#define WHITE          0xFF,0xFF,0xFF,0xFF
+#define BLACK          0x00,0x00,0x00,0xFF
 
 typedef struct {
     float x;
@@ -53,6 +66,98 @@ typedef struct {
 
     SDL_FRect tmp_rect;
 } Game_State;
+
+// RGBA8888
+static uint8_t font[FONT_WIDTH * FONT_HEIGHT * 4 * 10] = {
+    // 0
+    WHITE, WHITE, WHITE,
+    WHITE, BLACK, WHITE,
+    WHITE, BLACK, WHITE,
+    WHITE, BLACK, WHITE,
+    WHITE, WHITE, WHITE,
+    // 1
+    BLACK, BLACK, WHITE,
+    BLACK, WHITE, WHITE,
+    BLACK, BLACK, WHITE,
+    BLACK, BLACK, WHITE,
+    BLACK, BLACK, WHITE,
+    // 2
+    WHITE, WHITE, WHITE,
+    BLACK, BLACK, WHITE,
+    WHITE, WHITE, WHITE,
+    WHITE, BLACK, BLACK,
+    WHITE, WHITE, WHITE,
+    // 3
+    WHITE, WHITE, WHITE,
+    BLACK, BLACK, WHITE,
+    WHITE, WHITE, WHITE,
+    BLACK, BLACK, WHITE,
+    WHITE, WHITE, WHITE,
+    // 4
+    WHITE, BLACK, WHITE,
+    WHITE, BLACK, WHITE,
+    WHITE, WHITE, WHITE,
+    BLACK, BLACK, WHITE,
+    BLACK, BLACK, WHITE,
+    // 5
+    WHITE, WHITE, WHITE,
+    WHITE, BLACK, BLACK,
+    WHITE, WHITE, WHITE,
+    BLACK, BLACK, WHITE,
+    WHITE, WHITE, WHITE,
+    // 6
+    WHITE, WHITE, WHITE,
+    WHITE, BLACK, BLACK,
+    WHITE, WHITE, WHITE,
+    WHITE, BLACK, WHITE,
+    WHITE, WHITE, WHITE,
+    // 7
+    WHITE, WHITE, WHITE,
+    BLACK, BLACK, WHITE,
+    BLACK, WHITE, BLACK,
+    BLACK, WHITE, BLACK,
+    BLACK, WHITE, BLACK,
+    // 8
+    WHITE, WHITE, WHITE,
+    WHITE, BLACK, WHITE,
+    WHITE, WHITE, WHITE,
+    WHITE, BLACK, WHITE,
+    WHITE, WHITE, WHITE,
+    // 9
+    WHITE, WHITE, WHITE,
+    WHITE, BLACK, WHITE,
+    WHITE, WHITE, WHITE,
+    BLACK, BLACK, WHITE,
+    WHITE, WHITE, WHITE
+};
+
+double min(double a, double b) {
+    return a < b ? a : b;
+}
+float minf(float a, float b) {
+    return a < b ? a : b;
+}
+int mini(int a, int b) {
+    return a < b ? a : b;
+}
+double max(double a, double b) {
+    return a > b ? a : b;
+}
+float maxf(float a, float b) {
+    return a > b ? a : b;
+}
+int maxi(int a, int b) {
+    return a > b ? a : b;
+}
+double clamp(double v, double a, double b) {
+    return minf(maxf(v, a), b);
+}
+float clampf(float v, float a, float b) {
+    return minf(maxf(v, a), b);
+}
+int clampi(int v, int a, int b) {
+    return minf(maxf(v, a), b);
+}
 
 Vector2f v2f_add(Vector2f a, Vector2f b) {
     return (Vector2f){a.x + b.x, a.y + b.y};
@@ -91,6 +196,43 @@ void v2fp_div(Vector2f* a, Vector2f* b) {
     a->x = a->x / b->x; a->y = a->y / b->y;
 }
 
+size_t num_digits(size_t number) {
+    if(number == 0) return 1;
+    size_t i = 0;
+    while(number > 0) {
+        number /= 10;
+        i++;
+    }
+    return i;
+}
+
+void hsv_to_rgb(float hue, float saturation, float value, SDL_Color* color)
+{
+    // Red channel
+    float k = fmodf((5.0f + hue/60.0f), 6);
+    float t = 4.0f - k;
+    k = (t < k)? t : k;
+    k = (k < 1)? k : 1;
+    k = (k > 0)? k : 0;
+    color->r = (unsigned char)((value - value*saturation*k)*255.0f + 0.5f);
+
+    // Green channel
+    k = fmodf((3.0f + hue/60.0f), 6);
+    t = 4.0f - k;
+    k = (t < k)? t : k;
+    k = (k < 1)? k : 1;
+    k = (k > 0)? k : 0;
+    color->g = (unsigned char)((value - value*saturation*k)*255.0f + 0.5f);
+
+    // Blue channel
+    k = fmodf((1.0f + hue/60.0f), 6);
+    t = 4.0f - k;
+    k = (t < k)? t : k;
+    k = (k < 1)? k : 1;
+    k = (k > 0)? k : 0;
+    color->b = (unsigned char)((value - value*saturation*k)*255.0f + 0.5f);
+}
+
 void error(const char* msg) {
     fprintf(stdout, "%s\n", msg);
     exit(1);
@@ -120,6 +262,37 @@ void draw_net(Game_State* state, SDL_Color* c) {
     }
 }
 
+void draw_texture_norm_color(Game_State* state, SDL_Texture* texture, SDL_Color* c, float x, float y, float w, float h) {
+    state->tmp_rect.x = x * state->window_size.x;
+    state->tmp_rect.y = y * state->window_size.y;
+    state->tmp_rect.w = w * state->window_size.x;
+    state->tmp_rect.h = h * state->window_size.y;
+    SDL_SetTextureColorMod(texture, c->r, c->g, c->b);
+    SDL_SetTextureAlphaMod(texture, c->a);
+    SDL_RenderTexture(state->renderer, texture, NULL, &state->tmp_rect);
+}
+
+float draw_number_width(SDL_Texture** font_textures, float h, size_t number) {
+    size_t number_len = num_digits(number);
+    float tex_w = 0;
+    float tex_h = 0;
+    SDL_GetTextureSize(font_textures[0], &tex_w, &tex_h);
+    return number_len * (FONT_ASPECT * h) + (number_len - 1) * ((FONT_SPACING - 1.0f) * FONT_ASPECT * h);
+}
+
+void draw_number(Game_State* state, SDL_Texture** font_textures, SDL_Color* color, float x, float y, float h, size_t number) {
+    size_t number_len = num_digits(number) - 1;
+    size_t i = 0;
+    if(number == 0) {
+        draw_texture_norm_color(state, font_textures[0], color, x, y, FONT_ASPECT * h, h);
+    }
+    while(number > 0) {
+        draw_texture_norm_color(state, font_textures[number % 10], color, x + (number_len - i) * (FONT_SPACING * FONT_ASPECT * h), y, FONT_ASPECT * h, h);
+        number /= 10;
+        i++;
+    }
+}
+
 int main(int argc, char** argv) {
     UNUSED(argc);UNUSED(argv);
 
@@ -139,13 +312,34 @@ int main(int argc, char** argv) {
 
     printf("Renderer: %s\n", SDL_GetRendererName(state->renderer));
 
-    SDL_Color bg_color = HEX_TO_RGB(0x151020FF); // TODO: Flicker on score
-    SDL_Color fg_color = HEX_TO_RGB(0x4422CCFF); // TODO: Flicker on score
+    SDL_Texture* font_textures[10];
+
+    for(size_t i = 0; i < 10; i++) {
+        SDL_Surface* surface = SDL_CreateSurfaceFrom(FONT_WIDTH, FONT_HEIGHT, SDL_PIXELFORMAT_RGBA8888, &font[FONT_WIDTH * FONT_HEIGHT * 4 * i], FONT_WIDTH * 4);
+        if(!surface) error_sdl("Could not create the surface!");
+        SDL_Texture* texture = SDL_CreateTextureFromSurface(state->renderer, surface);
+        if(!texture) error_sdl("Could not create the texture!");
+        SDL_DestroySurface(surface);
+
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+        font_textures[i] = texture;
+    }
+
+    //SDL_Color bg_color = HEX_TO_RGB(0x151020FF); // TODO: Flicker on score
+    //SDL_Color fg_color = HEX_TO_RGB(0x4422CCFF); // TODO: Flicker on score
+    SDL_Color bg_color;
+    SDL_Color fg_color;
+    bg_color.a = 0xFF;
+    fg_color.a = 0xFF;
+    hsv_to_rgb(250.0f, 1.0f, 0.1f, &bg_color);
+    hsv_to_rgb(200.0f, 1.0f, 0.8f, &fg_color);
+    printf("bg r: %p, g: %p, b: %p, a: %p\n", bg_color.r, bg_color.g, bg_color.b, bg_color.a);
+    printf("fg r: %p, g: %p, b: %p, a: %p\n", fg_color.r, fg_color.g, fg_color.b, fg_color.a);
 
     //state->ball_pos.x = PADDLE_PADDING - (BALL_SIZE / 4.0f);
     state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
     state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
-    state->ball_vel.x = 0.8f;
+    state->ball_vel.x = 1.712f;
     state->ball_vel.y = 1.0f;
 
     state->left_paddle_pos  = 0.5f - (PADDLE_LENGTH / 2.0f);
@@ -155,6 +349,8 @@ int main(int argc, char** argv) {
     bool left_paddle_up_key_state    = false;
     bool right_paddle_down_key_state = false;
     bool right_paddle_up_key_state   = false;
+
+    float score_timer = 0.0f;
 
     uint64_t pc_prev = SDL_GetPerformanceCounter();
     uint64_t pc_now  = SDL_GetPerformanceCounter();
@@ -224,18 +420,22 @@ int main(int argc, char** argv) {
         }else{
             if(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE) {
                 state->score_left++;
-                printf("LEFT SCORED! SCORE: %ld:%ld\n", state->score_left, state->score_right);
+                //printf("LEFT SCORED! SCORE: %ld:%ld\n", state->score_left, state->score_right);
                 state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
                 state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
+                score_timer = SCORE_DURATION;
             }else if(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) < 0.0f) {
                 state->score_right++;
-                printf("RIGHT SCORED! SCORE: %ld:%ld\n", state->score_left, state->score_right);
+                //printf("RIGHT SCORED! SCORE: %ld:%ld\n", state->score_left, state->score_right);
                 state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
                 state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
+                score_timer = SCORE_DURATION;
             }else{
                 state->ball_pos.x += state->ball_vel.x * BALL_SPEED * state->dt;
             }
         }
+
+        if(score_timer > 0.0f) score_timer = maxf(score_timer - state->dt, 0.0f);
 
         SDL_SetRenderDrawColor(state->renderer, bg_color.r, bg_color.g, bg_color.b, bg_color.a);
         SDL_RenderClear(state->renderer);
@@ -246,6 +446,9 @@ int main(int argc, char** argv) {
         draw_norm_rect(state, &fg_color, 1.0f - PADDLE_WIDTH - PADDLE_PADDING, state->right_paddle_pos, PADDLE_WIDTH, PADDLE_LENGTH);
 
         draw_norm_rect(state, &fg_color, state->ball_pos.x, state->ball_pos.y, BALL_SIZE, BALL_SIZE);
+
+        draw_number(state, font_textures, &fg_color, 0.5f - SCORE_PADDING - draw_number_width(font_textures, FONT_SIZE, state->score_left), 0.0f, FONT_SIZE, state->score_left);
+        draw_number(state, font_textures, &fg_color, 0.5f + SCORE_PADDING, 0.0f, FONT_SIZE, state->score_right);
 
         SDL_RenderPresent(state->renderer);
 
