@@ -3,6 +3,8 @@
 
 Simple Pong game written in C and SDL3
 
+![Screenshot of the game](assets/screenshot.png)
+
 ## Dependencies
 
 All platforms:
