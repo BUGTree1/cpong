@@ -384,7 +384,7 @@ int main(int argc, char** argv) {
     //state->ball_pos.x = PADDLE_PADDING - (BALL_SIZE / 4.0f);
     state->ball_pos.x = 0.5f - (BALL_SIZE / 2.0f);
     state->ball_pos.y = 0.5f - (BALL_SIZE / 2.0f);
-    state->ball_vel.x = 1.712f;
+    state->ball_vel.x = 1.0f;
     state->ball_vel.y = 1.0f;
 
     state->left_paddle_pos  = 0.5f - (PADDLE_LENGTH / 2.0f);
@@ -430,20 +430,20 @@ int main(int argc, char** argv) {
         }
 
         if(left_paddle_down_key_state && state->left_paddle_pos + state->dt * PADDLE_SPEED < 1.0f - PADDLE_LENGTH) {
-            state->left_paddle_pos  += state->dt * PADDLE_SPEED;
-            //state->ball_pos.x += state->dt * PADDLE_SPEED; 
+            //state->left_paddle_pos  += state->dt * PADDLE_SPEED;
+            state->ball_pos.x += state->dt * PADDLE_SPEED; 
         }
         if(left_paddle_up_key_state && state->left_paddle_pos + state->dt * PADDLE_SPEED > 0.0f) { 
-            state->left_paddle_pos  -= state->dt * PADDLE_SPEED; 
-            //state->ball_pos.x -= state->dt * PADDLE_SPEED; 
+            //state->left_paddle_pos  -= state->dt * PADDLE_SPEED; 
+            state->ball_pos.x -= state->dt * PADDLE_SPEED; 
         }
         if(right_paddle_down_key_state && state->right_paddle_pos + state->dt * PADDLE_SPEED < 1.0f - PADDLE_LENGTH) { 
-            state->right_paddle_pos += state->dt * PADDLE_SPEED; 
-            //state->ball_pos.y += state->dt * PADDLE_SPEED; 
+            //state->right_paddle_pos += state->dt * PADDLE_SPEED; 
+            state->ball_pos.y += state->dt * PADDLE_SPEED; 
         }
         if(right_paddle_up_key_state && state->right_paddle_pos + state->dt * PADDLE_SPEED > 0.0f) { 
-            state->right_paddle_pos -= state->dt * PADDLE_SPEED; 
-            //state->ball_pos.y -= state->dt * PADDLE_SPEED; 
+            //state->right_paddle_pos -= state->dt * PADDLE_SPEED; 
+            state->ball_pos.y -= state->dt * PADDLE_SPEED; 
         }
 
         if(state->ball_pos.y + (state->ball_vel.y * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE){
@@ -458,9 +458,12 @@ int main(int argc, char** argv) {
 
         if(rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, PADDLE_PADDING + PADDLE_WIDTH, state->left_paddle_pos, PADDLE_LENGTH)) {
             state->ball_vel.x *= -1;
+            state->ball_vel.y = (state->ball_pos.y - state->left_paddle_pos) / PADDLE_LENGTH;
+            printf("state->ball_vel.y = %f\n", state->ball_vel.y);
             state->ball_pos.x = PADDLE_PADDING + PADDLE_WIDTH;
         }else if(rect_line_collides(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt), state->ball_pos.y, BALL_SIZE, BALL_SIZE, 1.0f - PADDLE_PADDING - PADDLE_WIDTH, state->right_paddle_pos, PADDLE_LENGTH)){
             state->ball_vel.x *= -1;
+            //state->ball_vel.y = (state->ball_pos.y - );
             state->ball_pos.x = 1.0f - PADDLE_PADDING - PADDLE_WIDTH - BALL_SIZE;
         }else{
             if(state->ball_pos.x + (state->ball_vel.x * BALL_SPEED * state->dt) > 1.0f - BALL_SIZE) {
